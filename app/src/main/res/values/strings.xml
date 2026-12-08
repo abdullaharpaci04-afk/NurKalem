@@ -1,0 +1,40 @@
+<resources>
+    <string name="app_name">NurKalem</string>
+    <string name="action_import_to_nurkalem">NurKalem\'e Aktar</string>
+
+    <!-- Navigation -->
+    <string name="nav_notes">Notlar</string>
+    <string name="nav_risale">Risale Okuma</string>
+    <string name="nav_notifications">Bildirimler</string>
+    <string name="nav_settings">Ayarlar</string>
+
+    <!-- Auth -->
+    <string name="auth_headline">El Yazısı, Ortak Çalışma ve Okuma Stüdyosu</string>
+    <string name="auth_subtitle">MatePad ve M-Pencil 3. Nesil uyumlu, uçtan uca şifreli, çevrimdışı çalışan ve Risale-i Nur Okuma Programı ile bütünleşik not deneyimi.</string>
+    <string name="auth_google_button">Google ile Giriş Yap</string>
+    <string name="auth_security_note">Notlarınız AES-256-GCM ile cihazınızda şifrelenebilir ve Firestore üzerinden güvenle senkronize edilir.</string>
+
+    <!-- Workspace -->
+    <string name="search_notes_hint">Not, el yazısı OCR, etiket veya risale ara…</string>
+    <string name="new_note">Yeni Not</string>
+    <string name="all_notes">Tüm Notlar</string>
+    <string name="shared_notes">Ortak Notlar</string>
+    <string name="encrypted_notes">Şifreli Kasa</string>
+    <string name="new_folder">Yeni Klasör</string>
+    <string name="join_shared_note">Kodla Katıl</string>
+
+    <!-- Editor Modes -->
+    <string name="mode_text">Metin</string>
+    <string name="mode_handwriting">El Yazısı</string>
+    <string name="mode_pdf">PDF</string>
+    <string name="mode_audio">Ses</string>
+
+    <!-- Risale Integration -->
+    <string name="risale_hub_title">Risale-i Nur Okuma &amp; Entegrasyon</string>
+    <string name="open_risale_app">Risale-i Nur Okuma\'yı Aç</string>
+    <string name="url_scheme_title">URL Şeması &amp; Veri Paylaşım Köprüsü</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">NurKalem Çalışma Hatırlatıcıları</string>
+    <string name="notification_channel_desc">Not, mütalaa ve Risale-i Nur okuma hatırlatıcıları</string>
+</resources>

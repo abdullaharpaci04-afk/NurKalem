@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account metadata and cross-device E2EE key derivation salt.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Display name shown in collaborative sessions." },
+        "encryptionSalt": { "type": "string", "description": "Base64 salt for PBKDF2 cross-device E2EE key derivation." },
+        "e2eeEnabled": { "type": "boolean", "description": "Whether E2EE vault is enabled by default." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Hierarchical folder for organizing notes and Risale studies.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Folder name." },
+        "parentFolderId": { "type": "string", "description": "Optional parent folder document ID for nesting." },
+        "colorHex": { "type": "string", "description": "Hex accent color." },
+        "iconKey": { "type": "string", "description": "Semantic folder icon identifier." },
+        "sortOrder": { "type": "integer", "description": "Manual sort order." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "parentFolderId", "colorHex", "iconKey", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Rich collaborative note with optional AES-256-GCM E2EE content, M-Pencil handwriting strokes, Gemini OCR text, PDF annotations, audio duration metadata, and Risale-i Nur treatise tags.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "ownerName": { "type": "string", "description": "Owner display name." },
+        "title": { "type": "string", "description": "Note title." },
+        "content": { "type": "string", "description": "Plaintext or AES-256-GCM E2EE encrypted note body." },
+        "encrypted": { "type": "boolean", "description": "True when content is encrypted client-side." },
+        "folderId": { "type": "string", "description": "Folder document ID or empty string." },
+        "tags": { "type": "array", "description": "Up to 12 custom or Risale category tags." },
+        "collaboratorIds": { "type": "array", "description": "Authorized Firebase Auth UIDs (includes ownerId, max 10)." },
+        "collaboratorNames": { "type": "array", "description": "Display names of collaborators (max 10)." },
+        "shareCode": { "type": "string", "description": "Optional 8-char invite code for joining collaboration." },
+        "risaleBook": { "type": "string", "description": "Tagged Risale-i Nur treatise book name." },
+        "risaleSection": { "type": "string", "description": "Tagged section/chapter within the treatise." },
+        "risalePage": { "type": "string", "description": "Optional page reference." },
+        "risaleQuote": { "type": "string", "description": "Imported excerpt from Risale-i Nur Okuma Programi." },
+        "handwritingJson": { "type": "string", "description": "Serialized M-Pencil stylus strokes with pressure and nib metadata." },
+        "ocrText": { "type": "string", "description": "Searchable OCR text extracted via Firebase AI Logic." },
+        "pdfUri": { "type": "string", "description": "Document URI string for linked PDF." },
+        "pdfAnnotationsJson": { "type": "string", "description": "Serialized PDF markup annotations." },
+        "audioDurationSec": { "type": "integer", "description": "Duration in seconds of attached voice memo." },
+        "pinned": { "type": "boolean", "description": "Whether the note is pinned to top." },
+        "reminderAtMillis": { "type": "integer", "description": "Scheduled reminder epoch milliseconds (0 if none)." },
+        "lastEditedBy": { "type": "string", "description": "Display name of the last collaborator who edited." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "title",
+        "content",
+        "encrypted",
+        "folderId",
+        "tags",
+        "collaboratorIds",
+        "collaboratorNames",
+        "shareCode",
+        "risaleBook",
+        "risaleSection",
+        "risalePage",
+        "risaleQuote",
+        "handwritingJson",
+        "ocrText",
+        "pdfUri",
+        "pdfAnnotationsJson",
+        "audioDurationSec",
+        "pinned",
+        "reminderAtMillis",
+        "lastEditedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NoteRevision": {
+      "title": "NoteRevision",
+      "description": "Immutable collaboration edit log entry under a note.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "UID of editor." },
+        "authorName": { "type": "string", "description": "Display name of editor." },
+        "summary": { "type": "string", "description": "Short description of the revision." },
+        "memberUids": { "type": "array", "description": "Denormalized authorized UIDs for fast rule evaluation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "authorName", "summary", "memberUids", "createdAt"]
+    },
+    "ShareInvite": {
+      "title": "ShareInvite",
+      "description": "Capability-token invite document mapping an 8-char share code to a collaborative note.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string", "description": "Target note document ID." },
+        "ownerId": { "type": "string", "description": "UID of note owner." },
+        "noteTitle": { "type": "string", "description": "Preview title of the shared note." },
+        "active": { "type": "boolean", "description": "Whether the invite code is currently active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["noteId", "ownerId", "noteTitle", "active", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification item for study reminders, Risale goals, and collaboration events.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Notification title." },
+        "message": { "type": "string", "description": "Notification body." },
+        "category": { "type": "string", "enum": ["REMINDER", "COLLABORATION", "SYNC", "RISALE"] },
+        "noteId": { "type": "string", "description": "Optional related note ID." },
+        "scheduledAtMillis": { "type": "integer", "description": "Scheduled trigger time in epoch ms." },
+        "read": { "type": "boolean", "description": "Whether the notification has been read." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "message", "category", "noteId", "scheduledAtMillis", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and E2EE vault configuration."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "User's hierarchical note folders."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User's in-app notifications and reminders."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "Private and collaborative notes scoped by collaboratorIds."
+    },
+    "/notes/{noteId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/NoteRevision" },
+      "description": "Append-only collaboration edit history for a note."
+    },
+    "/share_invites/{shareCode}": {
+      "schema": { "$ref": "#/entities/ShareInvite" },
+      "description": "Non-listable capability invite links for joining collaborative notes."
+    }
+  }
+}

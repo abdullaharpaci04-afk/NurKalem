@@ -1,0 +1,6 @@
+{
+  "name": "NurKalem",
+  "description": "MatePad ve M-Pencil uyumlu el yazısı, ortak metin düzenleme, PDF işaretleme, sesli not, OCR arama, uçtan uca şifreleme ve Risale-i Nur okuma entegrasyonlu not uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

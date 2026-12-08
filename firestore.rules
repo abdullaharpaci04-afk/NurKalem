@@ -1,0 +1,290 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('encryptionSalt' in data) || (data.encryptionSalt is string && data.encryptionSalt.size() <= 128)) &&
+             (!('e2eeEnabled' in data) || data.e2eeEnabled is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFolder(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.parentFolderId is string && data.parentFolderId.size() <= 128 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 9 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 32 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.category is string && data.category in ['REMINDER', 'COLLABORATION', 'SYNC', 'RISALE'] &&
+             data.noteId is string && data.noteId.size() <= 128 &&
+             data.scheduledAtMillis is int && data.scheduledAtMillis >= 0 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNote(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.content is string && data.content.size() <= 200000 &&
+             data.encrypted is bool &&
+             data.folderId is string && data.folderId.size() <= 128 &&
+             data.tags is list && data.tags.size() <= 12 &&
+             (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 48)) &&
+             data.collaboratorIds is list && data.collaboratorIds.size() >= 1 && data.collaboratorIds.size() <= 10 &&
+             data.ownerId in data.collaboratorIds &&
+             data.collaboratorNames is list && data.collaboratorNames.size() <= 10 &&
+             (data.collaboratorNames.size() == 0 || (data.collaboratorNames[0] is string && data.collaboratorNames[0].size() <= 80)) &&
+             data.shareCode is string && data.shareCode.size() <= 16 &&
+             data.risaleBook is string && data.risaleBook.size() <= 80 &&
+             data.risaleSection is string && data.risaleSection.size() <= 120 &&
+             data.risalePage is string && data.risalePage.size() <= 32 &&
+             data.risaleQuote is string && data.risaleQuote.size() <= 10000 &&
+             data.handwritingJson is string && data.handwritingJson.size() <= 350000 &&
+             data.ocrText is string && data.ocrText.size() <= 100000 &&
+             data.pdfUri is string && data.pdfUri.size() <= 500 &&
+             data.pdfAnnotationsJson is string && data.pdfAnnotationsJson.size() <= 200000 &&
+             data.audioDurationSec is int && data.audioDurationSec >= 0 && data.audioDurationSec <= 86400 &&
+             data.pinned is bool &&
+             data.reminderAtMillis is int && data.reminderAtMillis >= 0 &&
+             data.lastEditedBy is string && data.lastEditedBy.size() <= 80 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRevision(data) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 10 &&
+             request.auth.uid in data.memberUids &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidShareInvite(data) {
+      return data.noteId is string && isValidId(data.noteId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.noteTitle is string && data.noteTitle.size() <= 200 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. Private User Profile & Subcollections ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'encryptionSalt', 'e2eeEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'encryptionSalt', 'e2eeEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // User-scoped hierarchical folders
+      match /folders/{folderId} {
+        allow get: if isOwner(userId) && isValidId(folderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(folderId) &&
+                         incoming().keys().hasAll(['name', 'parentFolderId', 'colorHex', 'iconKey', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'parentFolderId', 'colorHex', 'iconKey', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                         isValidFolder(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(folderId) &&
+                         isValidFolder(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'parentFolderId', 'colorHex', 'iconKey', 'sortOrder', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(folderId);
+      }
+
+      // User-scoped in-app notifications & reminders
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().keys().hasAll(['title', 'message', 'category', 'noteId', 'scheduledAtMillis', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'message', 'category', 'noteId', 'scheduledAtMillis', 'read', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'category', 'noteId', 'scheduledAtMillis', 'read', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+
+    // --- 2. Collaborative & Encrypted Notes ---
+    match /notes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId) && request.auth.uid in existing().collaboratorIds;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.collaboratorIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(noteId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'ownerName', 'title', 'content', 'encrypted', 'folderId',
+                         'tags', 'collaboratorIds', 'collaboratorNames', 'shareCode',
+                         'risaleBook', 'risaleSection', 'risalePage', 'risaleQuote',
+                         'handwritingJson', 'ocrText', 'pdfUri', 'pdfAnnotationsJson',
+                         'audioDurationSec', 'pinned', 'reminderAtMillis', 'lastEditedBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'ownerName', 'title', 'content', 'encrypted', 'folderId',
+                         'tags', 'collaboratorIds', 'collaboratorNames', 'shareCode',
+                         'risaleBook', 'risaleSection', 'risalePage', 'risaleQuote',
+                         'handwritingJson', 'ocrText', 'pdfUri', 'pdfAnnotationsJson',
+                         'audioDurationSec', 'pinned', 'reminderAtMillis', 'lastEditedBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidNote(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(noteId) &&
+                       isValidNote(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Tier 1: Owner full edit
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'ownerName', 'title', 'content', 'encrypted', 'folderId',
+                             'tags', 'collaboratorIds', 'collaboratorNames', 'shareCode',
+                             'risaleBook', 'risaleSection', 'risalePage', 'risaleQuote',
+                             'handwritingJson', 'ocrText', 'pdfUri', 'pdfAnnotationsJson',
+                             'audioDurationSec', 'pinned', 'reminderAtMillis', 'lastEditedBy',
+                             'updatedAt'
+                           ])
+                         ) ||
+                         // Tier 2: Authorized collaborator live edit
+                         (
+                           request.auth.uid in existing().collaboratorIds &&
+                           existing().ownerId != request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'content', 'tags', 'risaleBook', 'risaleSection',
+                             'risalePage', 'risaleQuote', 'handwritingJson', 'ocrText',
+                             'pdfAnnotationsJson', 'lastEditedBy', 'updatedAt'
+                           ])
+                         ) ||
+                         // Tier 3: Join via active share_invites capability code
+                         (
+                           existing().shareCode != '' &&
+                           !(request.auth.uid in existing().collaboratorIds) &&
+                           request.auth.uid in incoming().collaboratorIds &&
+                           incoming().collaboratorIds.size() == existing().collaboratorIds.size() + 1 &&
+                           incoming().collaboratorIds.hasAll(existing().collaboratorIds) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['collaboratorIds', 'collaboratorNames', 'updatedAt']) &&
+                           exists(/databases/$(database)/documents/share_invites/$(existing().shareCode)) &&
+                           get(/databases/$(database)/documents/share_invites/$(existing().shareCode)).data.noteId == noteId &&
+                           get(/databases/$(database)/documents/share_invites/$(existing().shareCode)).data.active == true
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(noteId) && existing().ownerId == request.auth.uid;
+
+      // Append-only revision log with denormalized memberUids
+      match /revisions/{revisionId} {
+        allow get: if isSignedIn() && isValidId(noteId) && isValidId(revisionId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(noteId) &&
+                         isValidId(revisionId) &&
+                         incoming().keys().hasAll(['authorId', 'authorName', 'summary', 'memberUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['authorId', 'authorName', 'summary', 'memberUids', 'createdAt']) &&
+                         isValidRevision(incoming()) &&
+                         exists(/databases/$(database)/documents/notes/$(noteId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/notes/$(noteId)).data.collaboratorIds;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 3. Capability-Token Share Invites (Non-Listable) ---
+    match /share_invites/{shareCode} {
+      allow get: if isSignedIn() && isValidId(shareCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(shareCode) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['noteId', 'ownerId', 'noteTitle', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['noteId', 'ownerId', 'noteTitle', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidShareInvite(incoming()) &&
+                       exists(/databases/$(database)/documents/notes/$(incoming().noteId)) &&
+                       get(/databases/$(database)/documents/notes/$(incoming().noteId)).data.ownerId == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(shareCode) &&
+                       isValidShareInvite(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().noteId == existing().noteId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['noteTitle', 'active', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(shareCode) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
