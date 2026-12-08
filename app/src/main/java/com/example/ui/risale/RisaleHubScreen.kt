@@ -1,6 +1,5 @@
 package com.example.ui.risale
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,11 +57,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.data.model.AppPreferences
 import com.example.data.model.DisplayNote
@@ -141,8 +141,11 @@ fun RisaleHubScreen(
                 .height(190.dp)
                 .clip(RoundedCornerShape(22.dp))
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_risale_companion_1796689962919),
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(R.drawable.img_risale_companion_1796689962919)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = "Risale-i Nur okuma ve mütalaa masası",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

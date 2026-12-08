@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -36,9 +37,11 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -52,7 +55,6 @@ class MainActivity : ComponentActivity() {
         configureAppCheck(this, intent)
 
         enableEdgeToEdge()
-        ReminderNotificationManager.ensureChannel(this)
         handleIncomingIntent(intent)
 
         val prefsRepo = PreferencesRepository(applicationContext)
@@ -65,6 +67,10 @@ class MainActivity : ComponentActivity() {
                     onConsumeIncomingEvent = { _incomingBridgeEvent.value = null }
                 )
             }
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            ReminderNotificationManager.ensureChannel(applicationContext)
         }
     }
 

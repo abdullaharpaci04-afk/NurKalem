@@ -24,6 +24,7 @@ import com.example.security.E2eeCryptoManager
 import com.example.ui.theme.AppThemeMode
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,10 +35,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
@@ -102,6 +105,7 @@ class WorkspaceViewModel(
     ) { docs, _ ->
         docs.map { doc -> decryptNoteForDisplay(doc) }
     }
+        .flowOn(Dispatchers.Default)
         .map<List<DisplayNote>, UiState<List<DisplayNote>>> { UiState.Success(it) }
         .catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
@@ -205,7 +209,7 @@ class WorkspaceViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val prefs = preferences.value
             val localSalt = prefs.vaultSalt.ifBlank { cryptoManager.generateSaltBase64() }
             if (prefs.vaultSalt.isBlank()) {
@@ -283,7 +287,7 @@ class WorkspaceViewModel(
         viewModelScope.launch {
             val encrypted = preferences.value.defaultE2ee
             val storedContent = if (encrypted && commentary.isNotEmpty()) {
-                cryptoManager.encrypt(commentary)
+                withContext(Dispatchers.Default) { cryptoManager.encrypt(commentary) }
             } else {
                 commentary
             }
@@ -355,7 +359,7 @@ class WorkspaceViewModel(
     ) {
         viewModelScope.launch {
             val encodedContent = if (encrypted && plaintextContent.isNotEmpty()) {
-                cryptoManager.encrypt(plaintextContent)
+                withContext(Dispatchers.Default) { cryptoManager.encrypt(plaintextContent) }
             } else {
                 plaintextContent
             }
@@ -563,22 +567,24 @@ class WorkspaceViewModel(
         }
     }
 
-    fun unlockVaultPassphrase(passphrase: String): Result<String> {
-        return try {
-            val salt = preferences.value.vaultSalt.ifBlank {
-                val generated = cryptoManager.generateSaltBase64()
-                viewModelScope.launch {
-                    prefsRepo.setVaultSalt(generated)
-                    cloudRepo.updateUserEncryptionMetadata(generated, preferences.value.defaultE2ee)
+    fun unlockVaultPassphrase(passphrase: String, onResult: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching {
+                    val salt = preferences.value.vaultSalt.ifBlank {
+                        val generated = cryptoManager.generateSaltBase64()
+                        prefsRepo.setVaultSalt(generated)
+                        cloudRepo.updateUserEncryptionMetadata(generated, preferences.value.defaultE2ee)
+                        generated
+                    }
+                    cryptoManager.unlockWithPassphrase(passphrase, salt)
                 }
-                generated
             }
-            val fp = cryptoManager.unlockWithPassphrase(passphrase, salt)
-            _vaultGeneration.value += 1
-            _statusBanner.value = "Uçtan uca şifreli kasa açıldı ($fp)."
-            Result.success(fp)
-        } catch (e: Exception) {
-            Result.failure(e)
+            outcome.onSuccess { fp ->
+                _vaultGeneration.value += 1
+                _statusBanner.value = "Uçtan uca şifreli kasa açıldı ($fp)."
+            }
+            onResult(outcome)
         }
     }
 

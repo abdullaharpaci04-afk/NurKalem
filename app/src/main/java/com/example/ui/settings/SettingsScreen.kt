@@ -73,7 +73,7 @@ fun SettingsScreen(
     onSetThemeMode: (AppThemeMode) -> Unit,
     onSetOfflineMode: (Boolean) -> Unit,
     onSetDefaultE2ee: (Boolean) -> Unit,
-    onUnlockVault: (String) -> Result<String>,
+    onUnlockVault: (String, (Result<String>) -> Unit) -> Unit,
     onLockVault: () -> Unit,
     onUpdateStylusSettings: (Float, Boolean, Boolean, Float) -> Unit,
     onShowMessage: (String) -> Unit
@@ -86,6 +86,7 @@ fun SettingsScreen(
     val user = Firebase.auth.currentUser
     var passphraseInput by remember { mutableStateOf("") }
     var passphraseError by remember { mutableStateOf<String?>(null) }
+    var unlockingVault by remember { mutableStateOf(false) }
 
     val backupExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -258,17 +259,23 @@ fun SettingsScreen(
                     )
                     Button(
                         onClick = {
-                            onUnlockVault(passphraseInput)
-                                .onSuccess { passphraseInput = "" }
-                                .onFailure { passphraseError = it.localizedMessage }
+                            unlockingVault = true
+                            passphraseError = null
+                            onUnlockVault(passphraseInput) { result ->
+                                unlockingVault = false
+                                result
+                                    .onSuccess { passphraseInput = "" }
+                                    .onFailure { passphraseError = it.localizedMessage }
+                            }
                         },
+                        enabled = !unlockingVault,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("unlock_vault_button")
                     ) {
                         Icon(Icons.Rounded.LockOpen, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Çapraz Cihaz Şifreleme Kasasını Aç")
+                        Text(if (unlockingVault) "Kasa açılıyor…" else "Çapraz Cihaz Şifreleme Kasasını Aç")
                     }
                 } else {
                     OutlinedButton(

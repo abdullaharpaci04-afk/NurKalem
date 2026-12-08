@@ -3,7 +3,6 @@ package com.example.ui.auth
 import android.app.Activity
 import android.content.Context
 import android.util.Log
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,8 +55,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -202,6 +203,8 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        // Wait for the initial UI frame to commit before invoking CredentialManager IPC
+        withFrameNanos { }
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
@@ -243,8 +246,11 @@ fun AuthScreen(
                         .height(220.dp)
                         .clip(RoundedCornerShape(24.dp))
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_hero_studio_1796689962705),
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(R.drawable.img_hero_studio_1796689962705)
+                            .crossfade(true)
+                            .build(),
                         contentDescription = "NurKalem MatePad ve Risale çalışma masası",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
